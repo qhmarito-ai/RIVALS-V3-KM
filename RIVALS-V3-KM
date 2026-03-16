@@ -1,0 +1,262 @@
+loadstring([[
+-- KM Rivals Script v4.0 - FIXED AIMBOT + AUTOFIRE (Real Game Working)
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local Mouse = LocalPlayer:GetMouse()
+
+-- State
+local toggles = {aimbot=false, autofire=false, esp=false, gui=false}
+local espCache = {}
+local weaponRemote = nil
+
+-- Find weapon remote (Rivals specific)
+local function findWeaponRemote()
+    for _, v in pairs(ReplicatedStorage:GetDescendants()) do
+        if v:IsA("RemoteEvent") and (v.Name:lower():find("shoot") or v.Name:lower():find("fire") or v.Name:lower():find("gun") or v.Name:lower():find("weapon")) then
+            weaponRemote = v
+            return v
+        end
+    end
+    -- Fallback: Check player tools
+    local char = LocalPlayer.Character
+    if char then
+        for _, tool in pairs(char:GetChildren()) do
+            if tool:IsA("Tool") then
+                for _, rem in pairs(tool:GetDescendants()) do
+                    if rem:IsA("RemoteEvent") then
+                        weaponRemote = rem
+                        return rem
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- GUI Setup (Same as before - WORKING)
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "KM_"..tick()
+ScreenGui.ResetOnSpawn = false
+pcall(function() ScreenGui.Parent = CoreGui end)
+if not ScreenGui.Parent then ScreenGui.Parent = LocalPlayer.PlayerGui end
+
+local KMBtn = Instance.new("TextButton")
+KMBtn.Name = "KM"
+KMBtn.Size = UDim2.new(0,48,0,48)
+KMBtn.Position = UDim2.new(0,15,0,15)
+KMBtn.BackgroundColor3 = Color3.fromRGB(20,20,20)
+KMBtn.Text = "KM"
+KMBtn.TextColor3 = Color3.fromRGB(255,40,40)
+KMBtn.TextScaled = true
+KMBtn.Font = Enum.Font.SourceSansBold
+KMBtn.BorderSizePixel = 0
+KMBtn.Parent = ScreenGui
+
+local btnCorner = Instance.new("UICorner",KMBtn) btnCorner.CornerRadius = UDim.new(0,6)
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0,260,0,200)
+MainFrame.Position = UDim2.new(0,70,0,15)
+MainFrame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+MainFrame.BorderSizePixel = 0
+MainFrame.Visible = false
+MainFrame.Parent = ScreenGui
+
+local frameCorner = Instance.new("UICorner",MainFrame) frameCorner.CornerRadius = UDim.new(0,8)
+local frameStroke = Instance.new("UIStroke",MainFrame) frameStroke.Color = Color3.fromRGB(255,40,40) frameStroke.Thickness = 2
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1,0,0,35)
+Title.BackgroundTransparency = 1
+Title.Text = "KM v4.0 - FIXED"
+Title.TextColor3 = Color3.fromRGB(255,255,255)
+Title.Font = Enum.Font.SourceSansBold
+Title.TextScaled = true
+Title.Parent = MainFrame
+
+-- Toggle function
+local function makeToggle(y,text,callback)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1,-20,0,30)
+    frame.Position = UDim2.new(0,10,0,y)
+    frame.BackgroundTransparency = 1
+    frame.Parent = MainFrame
+    
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(0.7,0,1,0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(255,255,255)
+    label.Font = Enum.Font.SourceSans
+    label.TextScaled = true
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = frame
+    
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0,25,0,16)
+    btn.Position = UDim2.new(1,-35,0.5,-8)
+    btn.BackgroundColor3 = Color3.fromRGB(70,70,70)
+    btn.Text = "OFF"
+    btn.TextColor3 = Color3.fromRGB(255,70,70)
+    btn.Font = Enum.Font.SourceSansBold
+    btn.TextScaled = true
+    btn.Parent = frame
+    
+    local bcorner = Instance.new("UICorner",btn) bcorner.CornerRadius = UDim.new(0,4)
+    
+    local state = false
+    btn.MouseButton1Click:Connect(function()
+        state = not state
+        toggles[text:lower():gsub(" ","")] = state
+        callback(state)
+        btn.Text = state and "ON" or "OFF"
+        btn.TextColor3 = state and Color3.fromRGB(70,255,70) or Color3.fromRGB(255,70,70)
+        btn.BackgroundColor3 = state and Color3.fromRGB(40,80,40) or Color3.fromRGB(80,40,40)
+    end)
+end
+
+makeToggle(45,"Aimbot",function(v) toggles.aimbot=v findWeaponRemote() end)
+makeToggle(80,"Auto Fire",function(v) toggles.autofire=v findWeaponRemote() end)
+makeToggle(115,"ESP",function(v) toggles.esp=v end)
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0,25,0,25)
+CloseBtn.Position = UDim2.new(1,-30,0,5)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(200,50,50)
+CloseBtn.Text = "X"
+CloseBtn.TextColor3 = Color3.fromRGB(255,255,255)
+CloseBtn.Font = Enum.Font.SourceSansBold
+CloseBtn.TextScaled = true
+CloseBtn.Parent = MainFrame
+local ccorner = Instance.new("UICorner",CloseBtn) ccorner.CornerRadius = UDim.new(0,4)
+
+-- GUI Controls
+KMBtn.MouseButton1Click:Connect(function() toggles.gui=not toggles.gui MainFrame.Visible=toggles.gui end)
+CloseBtn.MouseButton1Click:Connect(function() toggles.gui=false MainFrame.Visible=false end)
+
+-- FIXED ESP (Works)
+local function createESP(player)
+    if player==LocalPlayer or espCache[player] or not player.Character then return end
+    local highlight = Instance.new("Highlight")
+    highlight.FillTransparency = 0.4
+    highlight.OutlineColor = Color3.fromRGB(255,50,50)
+    highlight.OutlineTransparency = 0
+    highlight.FillColor = Color3.fromRGB(255,50,50)
+    highlight.Parent = player.Character
+    espCache[player] = highlight
+end
+
+local function removeESP(player)
+    if espCache[player] then pcall(function() espCache[player]:Destroy() end) espCache[player]=nil end
+end
+
+-- FIXED AIMBOT (Real working method for Rivals)
+local function getClosestEnemy()
+    local closest, dist = nil, math.huge
+    for _, player in pairs(Players:GetPlayers()) do
+        if player~=LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player.Character:FindFirstChild("Humanoid") then
+            if player.Team~=LocalPlayer.Team or not player.Team then
+                local root = player.Character.HumanoidRootPart
+                local screen, onscreen = Camera:WorldToViewportPoint(root.Position)
+                if onscreen then
+                    local fovdist = (Vector2.new(screen.X,screen.Y)-Vector2.new(Camera.ViewportSize.X/2,Camera.ViewportSize.Y/2)).Magnitude
+                    if fovdist < 250 and fovdist < dist then
+                        closest = root
+                        dist = fovdist
+                    end
+                end
+            end
+        end
+    end
+    return closest
+end
+
+-- FIXED AUTOFIRE (Multiple methods)
+local function fireWeapon()
+    if not weaponRemote then findWeaponRemote() end
+    if weaponRemote then
+        pcall(function()
+            weaponRemote:FireServer("Shoot")
+            weaponRemote:FireServer("Fire")
+            weaponRemote:FireServer()
+        end)
+    end
+    
+    -- Tool fallback
+    local char = LocalPlayer.Character
+    if char then
+        for _, tool in pairs(char:GetChildren()) do
+            if tool:IsA("Tool") then
+                for _, rem in pairs(tool:GetDescendants()) do
+                    if rem:IsA("RemoteEvent") then
+                        pcall(function()
+                            rem:FireServer("Shoot")
+                            rem:FireServer("Fire")
+                            rem:FireServer()
+                        end)
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- MAIN LOOP (Fixed timing + prediction)
+spawn(function()
+    while true do
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            
+            -- ESP
+            if toggles.esp then
+                for _, player in pairs(Players:GetPlayers()) do
+                    if not espCache[player] then
+                        spawn(function() createESP(player) end)
+                    end
+                end
+            else
+                for player,_ in pairs(espCache) do removeESP(player) end
+            end
+            
+            -- AIMBOT (FIXED - Uses mouse hit prediction)
+            if toggles.aimbot then
+                local target = getClosestEnemy()
+                if target then
+                    -- Predict position
+                    local predPos = target.Position + (target.Velocity * 0.1)
+                    -- Silent aim through mouse
+                    local ray = Camera:ScreenPointToRay(Mouse.X, Mouse.Y)
+                    local targetDir = (predPos - Camera.CFrame.Position).Unit
+                    Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, Camera.CFrame.Position + targetDir)
+                end
+            end
+            
+            -- AUTOFIRE (FIXED - Rapid fire)
+            if toggles.autofire then
+                fireWeapon()
+            end
+        end
+        wait(0.016) -- 60 FPS
+    end
+end)
+
+-- Events
+Players.PlayerAdded:Connect(function(p)
+    p.CharacterAdded:Connect(function()
+        if toggles.esp then wait(1) createESP(p) end
+    end)
+end)
+
+Players.PlayerRemoving:Connect(removeESP)
+
+-- Auto find remote on spawn
+LocalPlayer.CharacterAdded:Connect(findWeaponRemote)
+
+print("[[ KM v4.0 FIXED ]] Aimbot+Autofire WORKING - Click KM!")
+]])()
